@@ -1,0 +1,19 @@
+// ---- recognition feedback (developer option): tap a verdict after each kana, export as test fixtures
+const FBK='wk_fb',fbLoad=()=>{try{return JSON.parse(localStorage[FBK]||'[]')}catch(e){return[]}},fbSave=a=>{try{localStorage[FBK]=JSON.stringify(a.slice(-400))}catch(e){}};
+const FR=[['cnt','Stroke count (split or joined)'],['shp','Stroke shape'],['dir','Direction'],['pos','Position or size'],['ord','Stroke order'],['alt','Look-alike call'],['tny','Short stroke or tick'],['oth','Other']];
+const mkRec=(ch,P,r,ms,att,lv)=>({t:Date.now(),ch,ref:ST[ch]?ST[ch].length:0,strokes:P.s.map(q=>q.map(p=>[+p[0].toFixed(1),+p[1].toFixed(1)])),verdict:{v:r.v,det:r.det,ct:r.ct==null?null:+(+r.ct).toFixed(3),alt:r.alt||null,hl:r.hl||null},live:lv.slice(),ms:Math.round(ms),attempt:att+1,ptr:P.ptr||'',lvl:S.lv??0,ord:!!S.ord,params:D()});
+function fbPanel(rec,r,M,done,fixBad){
+  const pass=r.v!='bad',st={q:null,why:new Set,sk:new Set},d=document.createElement('div');let truth=null;d.className='fbp';
+  const chips=(a,k)=>a.map(([v,l])=>`<button class=chip data-k=${k} data-v=${v} aria-pressed=false>${l}</button>`).join('');
+  d.innerHTML=`<div class=s>Debug: should this count as correct?</div><div class=chips>${chips([[0,'Messy'],[1,'OK'],[2,'Neat']],'q')}</div><div class=row2><button data-t=pass>👍 Should pass</button><button data-t=fail>👎 Should fail</button></div><div class=fw hidden><div class=s>Why was the check wrong? (optional)</div><div class=chips>${chips(FR,'w')}</div>${rec.ref>1?`<div class=s>Which strokes?</div><div class=chips>${chips(Array.from({length:rec.ref},(_,i)=>[i+1,i+1]),'s')}</div>`:''}<button data-t=save>Save</button></div>`;
+  M.append(d);
+  const save=()=>{Object.assign(rec,{truth,agree:(truth=='pass')==pass,q:st.q,why:[...st.why],sk:[...st.sk]});const a=fbLoad();a.push(rec);fbSave(a);d.innerHTML=`<div class=s>Saved ✓ (${a.length} total)</div>`;const b=document.createElement('button');b.className='chip';b.textContent='Next';b.onclick=()=>{if(truth=='pass')fixBad();done()};d.append(b)};
+  d.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,v=b.dataset.v;
+    if(k){const on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);
+      if(k=='q'){d.querySelectorAll('[data-k=q]').forEach(z=>{if(z!=b)z.setAttribute('aria-pressed',false)});st.q=on?+v:null}
+      else if(k=='w')on?st.why.add(v):st.why.delete(v);else on?st.sk.add(+v):st.sk.delete(+v);return}
+    const t=b.dataset.t;if(t=='pass'||t=='fail'){truth=t;if((t=='pass')==pass)save();else{d.querySelector('.fw').hidden=false;d.querySelectorAll('.row2 button').forEach(z=>z.setAttribute('aria-pressed',z==b))}}else if(t=='save')save()}}
+const fbUI=()=>{const a=fbLoad(),ag=a.filter(x=>x.agree).length,st=a.filter(x=>!x.agree&&x.truth=='pass').length,le=a.filter(x=>!x.agree&&x.truth=='fail').length,wy=FR.map(([k,l])=>[l,a.filter(x=>!x.agree&&(x.why||[]).includes(k)).length]).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(', ');
+  return`<h3>Recognition feedback</h3><label><input type=checkbox ${S.dbgfb?'checked':''} onchange="S.dbgfb=+this.checked;save()"> Ask after each kana check</label><label><input type=checkbox ${S.live?'checked':''} onchange="S.live=+this.checked;save()"> Live per-stroke colours while drawing</label><p class=s>${a.length} labelled: ${ag} agree, ${st} too strict, ${le} too lenient.${wy?'<br>Reasons: '+wy+'.':''}</p><button onclick=fbExport()>Export feedback</button><button onclick="if(confirm('Delete all feedback?')){fbClear();ry()}">Clear</button><hr>`};
+function fbExport(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'waves-of-kana',version:1,records:fbLoad()})],{type:'application/json'}));a.download='kana-feedback.json';a.click()}
+const fbClear=()=>localStorage.removeItem(FBK);

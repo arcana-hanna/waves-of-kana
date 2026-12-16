@@ -1,2 +1,4 @@
-const C='kp1';self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('fetch',e=>{if(e.request.method!='GET')return;e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request)))});
+const C='kp3',SH=['./','index.html','js/data.js','js/state.js','js/motivation.js','js/helpers.js','js/checker.js','js/pad.js','js/nav.js','js/lesson.js','js/answers.js','js/practice.js','js/session.js','js/write.js','js/debug.js','js/boot.js','manifest.webmanifest','icon.svg','strokes.json','kanji.json','great-wave.svg','great-wave-dark.svg','wave-pattern-light.svg','wave-pattern-dark.svg'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(SH.map(u=>c.add(u).catch(()=>{})))))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method!='GET')return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(C).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request)))});
